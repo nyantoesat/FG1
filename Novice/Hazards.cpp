@@ -5,14 +5,16 @@
 #include <cmath>
 
 namespace {
-// 落石本体の画像
+
+// ===================== Rock画像 =====================
+
 int GetRockTexture() {
 	static int texture = Novice::LoadTexture("./image/rock.png");
 
 	return texture;
 }
 
-// 落石の警告用画像
+// Rockの警告用画像
 int GetRockWarningTexture() {
 	static int texture = Novice::LoadTexture("./image/rock.png");
 
@@ -21,6 +23,18 @@ int GetRockWarningTexture() {
 
 // 警告時に見せる岩の高さ
 constexpr float kWarningVisibleHeight = 10.0f;
+
+// ===================== Bat画像 =====================
+
+const int* GetBatTextures() {
+	static const int textures[3] = {Novice::LoadTexture("./image/bat1.png"), Novice::LoadTexture("./image/bat2.png"), Novice::LoadTexture("./image/bat3.png")};
+
+	return textures;
+}
+
+// 羽ばたきアニメーションの順番
+constexpr int kBatAnimationOrder[4] = {0, 1, 2, 1};
+
 } // namespace
 
 // ===================== Rock =====================
@@ -64,7 +78,7 @@ void Rock::Draw() const {
 		// 警告用画像
 		const int warningTexture = GetRockWarningTexture();
 
-		// 岩の下部分だけを画面内に表示
+		// 岩の下部分だけ表示する
 		const int warningX = (int)(x - kOffsetX);
 
 		const int warningY = (int)(-kSize - kOffsetY + kWarningVisibleHeight);
@@ -74,7 +88,7 @@ void Rock::Draw() const {
 		return;
 	}
 
-	// 落石本体の画像
+	// 落石本体
 	const int texture = GetRockTexture();
 
 	const int drawX = (int)(x - kOffsetX);
@@ -115,28 +129,69 @@ void Arrow::Draw() const {
 // ===================== Bat =====================
 
 void Bat::Update(const Vector2& target, float speedScale) {
+	// プレイヤーとの距離を計算
 	float dx = target.x - (pos.x + kWidth * 0.5f);
+
 	float dy = target.y - (pos.y + kHeight * 0.5f);
 
 	float len = std::sqrt(dx * dx + dy * dy);
 
 	float actualSpeed = speed * speedScale;
 
+	// プレイヤーを追尾
 	if (len > 1.0f) {
 		vel.x += (dx / len * actualSpeed - vel.x) * 0.04f;
 
 		vel.y += (dy / len * actualSpeed - vel.y) * 0.04f;
 	}
 
+	// 上下に揺れながら移動
 	phase += 0.15f * speedScale;
 
 	pos.x += vel.x;
+
 	pos.y += vel.y + std::sin(phase) * 1.2f * speedScale;
 
+	// 移動範囲を制限
 	pos.x = Clamp(pos.x, kShaftLeft, kShaftRight - kWidth);
+
+	// ===================== アニメーション =====================
+
+	animationTimer++;
+
+	if (animationTimer >= kAnimationSpeed) {
+		animationTimer = 0;
+
+		animationFrame++;
+
+		if (animationFrame >= kAnimationFrameCount) {
+			animationFrame = 0;
+		}
+	}
 }
 
-void Bat::Draw() const { Novice::DrawBox((int)pos.x, (int)pos.y, (int)kWidth, (int)kHeight, 0.0f, 0x9A60E0FF, kFillModeSolid); }
+void Bat::Draw() const {
+	// テクスチャを取得
+	const int* textures = GetBatTextures();
+
+	// 現在のアニメーション画像
+	const int textureIndex = kBatAnimationOrder[animationFrame];
+
+	const int texture = textures[textureIndex];
+
+	// 当たり判定の中心座標
+	const float centerX = pos.x + kWidth * 0.5f;
+
+	const float centerY = pos.y + kHeight * 0.5f;
+
+	// 画像の中心と当たり判定の中心を合わせる
+	const int drawX = (int)(centerX - kTextureSize * 0.5f);
+
+	const int drawY = (int)(centerY - kTextureSize * 0.5f);
+
+	// 元画像のサイズのまま描画
+	Novice::DrawSprite(drawX, drawY, texture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+}
 
 // ===================== Spike =====================
 

@@ -9,7 +9,6 @@ struct Rock {
 	static constexpr float kSize = 50.0f;
 	static constexpr int kWarnFrames = 60;
 
-	// 画像の透明な余白
 	static constexpr float kOffsetX = 8.0f;
 	static constexpr float kOffsetY = 8.0f;
 
@@ -50,8 +49,16 @@ struct Arrow {
 
 // ===================== Bat =====================
 struct Bat {
-	static constexpr float kWidth = 30.0f;
-	static constexpr float kHeight = 20.0f;
+	// 当たり判定のサイズ
+	static constexpr float kWidth = 54.0f;
+	static constexpr float kHeight = 28.0f;
+
+	// 画像のサイズ
+	static constexpr float kTextureSize = 64.0f;
+
+	// アニメーション設定
+	static constexpr int kAnimationFrameCount = 4;
+	static constexpr int kAnimationSpeed = 6;
 
 	Vector2 pos = {0.0f, 0.0f};
 	Vector2 vel = {0.0f, 0.0f};
@@ -60,7 +67,12 @@ struct Bat {
 	float phase = 0.0f;
 	bool alive = true;
 
+	// アニメーション管理
+	int animationFrame = 0;
+	int animationTimer = 0;
+
 	void Update(const Vector2& target, float speedScale = 1.0f);
+
 	void Draw() const;
 
 	Rect GetRect() const { return {pos.x, pos.y, kWidth, kHeight}; }
