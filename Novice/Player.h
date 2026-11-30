@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "Config.h"
@@ -50,11 +49,13 @@ public:
 	const Vector2& GetVelocity() const { return vel_; }
 	float GetPrevBottom() const { return prevBottom_; }
 	bool IsOnGround() const { return onGround_; }
+	bool IsOnWall() const { return wallSide_ != 0; }
 
 	bool FellOut() const { return pos_.y > kWindowHeight + 40.0f; }
 
 private:
 	void HandleHorizontal(bool controllable);
+	void UpdateWallHang(const Map& map, bool controllable); // 壁つかまり
 	void HandleJump(bool controllable);
 	void ApplyGravity(bool controllable);
 	void MoveX(const Map& map);
@@ -69,6 +70,11 @@ private:
 
 	int coyoteTimer_ = 0;
 	int jumpBufferTimer_ = 0;
+
+	// 壁つかまり: -1 = 左の壁, +1 = 右の壁, 0 = つかまっていない
+	int wallSide_ = 0;
+	// 壁ジャンプ直後、少しの間は左右入力を無効にする
+	int wallJumpLock_ = 0;
 
 	int maxHearts_ = kMaxHearts;
 	int hearts_ = kMaxHearts;
