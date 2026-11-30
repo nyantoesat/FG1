@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include "MathUtil.h"
@@ -7,8 +6,12 @@ struct Cage;
 
 // ===================== Rock =====================
 struct Rock {
-	static constexpr float kSize = 44.0f;
+	static constexpr float kSize = 50.0f;
 	static constexpr int kWarnFrames = 60;
+
+	// 画像の透明な余白
+	static constexpr float kOffsetX = 8.0f;
+	static constexpr float kOffsetY = 8.0f;
 
 	float x = 0.0f;
 	float y = -kSize;
@@ -58,7 +61,6 @@ struct Bat {
 	bool alive = true;
 
 	void Update(const Vector2& target, float speedScale = 1.0f);
-
 	void Draw() const;
 
 	Rect GetRect() const { return {pos.x, pos.y, kWidth, kHeight}; }

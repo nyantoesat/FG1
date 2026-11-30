@@ -1,9 +1,27 @@
-
 #include "Hazards.h"
 #include "Cage.h"
 #include "Config.h"
 #include <Novice.h>
 #include <cmath>
+
+namespace {
+// 落石本体の画像
+int GetRockTexture() {
+	static int texture = Novice::LoadTexture("./image/rock.png");
+
+	return texture;
+}
+
+// 落石の警告用画像
+int GetRockWarningTexture() {
+	static int texture = Novice::LoadTexture("./image/rock.png");
+
+	return texture;
+}
+
+// 警告時に見せる岩の高さ
+constexpr float kWarningVisibleHeight = 10.0f;
+} // namespace
 
 // ===================== Rock =====================
 
@@ -13,7 +31,6 @@ void Rock::Update(const Cage& cage, float speedScale) {
 		return;
 	}
 
-	// 速度倍率は移動量に反映
 	vy += 0.4f * speedScale;
 
 	float maxSpeed = 10.0f * speedScale;
@@ -36,16 +53,34 @@ void Rock::Update(const Cage& cage, float speedScale) {
 }
 
 void Rock::Draw() const {
+	// 落下前の警告表示
 	if (warnTimer > 0) {
+
+		// 赤い警告ライン
 		if ((warnTimer / 6) % 2 == 0) {
 			Novice::DrawBox((int)x, 0, (int)kSize, kWindowHeight, 0.0f, 0xF0505030, kFillModeSolid);
 		}
 
-		Novice::DrawBox((int)x, 0, (int)kSize, 10, 0.0f, 0xF05050FF, kFillModeSolid);
+		// 警告用画像
+		const int warningTexture = GetRockWarningTexture();
+
+		// 岩の下部分だけを画面内に表示
+		const int warningX = (int)(x - kOffsetX);
+
+		const int warningY = (int)(-kSize - kOffsetY + kWarningVisibleHeight);
+
+		Novice::DrawSprite(warningX, warningY, warningTexture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+
 		return;
 	}
 
-	Novice::DrawBox((int)x, (int)y, (int)kSize, (int)kSize, 0.0f, 0xF05050FF, kFillModeSolid);
+	// 落石本体の画像
+	const int texture = GetRockTexture();
+
+	const int drawX = (int)(x - kOffsetX);
+	const int drawY = (int)(y - kOffsetY);
+
+	Novice::DrawSprite(drawX, drawY, texture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 }
 
 // ===================== Arrow =====================
@@ -70,6 +105,7 @@ void Arrow::Draw() const {
 
 			Novice::DrawBox(wx, (int)y - 6, 12, (int)kThickness + 12, 0.0f, 0xFFD040FF, kFillModeSolid);
 		}
+
 		return;
 	}
 
@@ -81,6 +117,7 @@ void Arrow::Draw() const {
 void Bat::Update(const Vector2& target, float speedScale) {
 	float dx = target.x - (pos.x + kWidth * 0.5f);
 	float dy = target.y - (pos.y + kHeight * 0.5f);
+
 	float len = std::sqrt(dx * dx + dy * dy);
 
 	float actualSpeed = speed * speedScale;
@@ -148,6 +185,7 @@ void Spike::Draw() const {
 		if ((timer / 6) % 2 == 0) {
 			Novice::DrawBox((int)x, (int)y - 5, (int)kWidth, 5, 0.0f, 0xF05050FF, kFillModeSolid);
 		}
+
 		return;
 	}
 

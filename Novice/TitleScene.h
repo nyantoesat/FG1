@@ -24,6 +24,7 @@ private:
 	static constexpr int kMinRounds = 1;
 	static constexpr int kMaxRounds = 10;
 
-	static constexpr int kMinLives = 1;
+	// HPは最低3、最大10
+	static constexpr int kMinLives = 3;
 	static constexpr int kMaxLives = 10;
 };
