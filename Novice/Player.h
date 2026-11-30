@@ -40,6 +40,7 @@ public:
 	}
 
 	int GetHearts() const { return hearts_; }
+
 	int GetMaxHearts() const { return maxHearts_; }
 
 	Rect GetRect() const { return {pos_.x, pos_.y, kPlayerWidth, kPlayerHeight}; }
@@ -47,33 +48,53 @@ public:
 	Vector2 GetCenter() const { return {pos_.x + kPlayerWidth * 0.5f, pos_.y + kPlayerHeight * 0.5f}; }
 
 	const Vector2& GetVelocity() const { return vel_; }
+
 	float GetPrevBottom() const { return prevBottom_; }
+
 	bool IsOnGround() const { return onGround_; }
+
 	bool IsOnWall() const { return wallSide_ != 0; }
 
 	bool FellOut() const { return pos_.y > kWindowHeight + 40.0f; }
 
 private:
 	void HandleHorizontal(bool controllable);
-	void UpdateWallHang(const Map& map, bool controllable); // 壁つかまり
+	void UpdateWallHang(const Map& map, bool controllable);
 	void HandleJump(bool controllable);
 	void ApplyGravity(bool controllable);
 	void MoveX(const Map& map);
 	void MoveY(const Map& map, const Cage& cage);
 
+	// アニメーション更新
+	void UpdateAnimation();
+
+	enum class AnimationState { Idle, Run, Jump };
+
+	// アニメーション設定
+	static constexpr int kAnimationFrameCount = 3;
+	static constexpr int kIdleAnimationSpeed = 12;
+	static constexpr int kRunAnimationSpeed = 6;
+
+	AnimationState animationState_ = AnimationState::Idle;
+
+	int animationFrame_ = 0;
+	int animationTimer_ = 0;
+
 	Vector2 pos_ = {0.0f, 0.0f};
 	Vector2 vel_ = {0.0f, 0.0f};
 
 	float prevBottom_ = 0.0f;
-	int facing_ = 1;
+
+	// -1 = 左向き、1 = 右向き
+	int facing_ = -1;
+
 	bool onGround_ = false;
 
 	int coyoteTimer_ = 0;
 	int jumpBufferTimer_ = 0;
 
-	// 壁つかまり: -1 = 左の壁, +1 = 右の壁, 0 = つかまっていない
+	// 壁つかまり
 	int wallSide_ = 0;
-	// 壁ジャンプ直後、少しの間は左右入力を無効にする
 	int wallJumpLock_ = 0;
 
 	int maxHearts_ = kMaxHearts;

@@ -2,6 +2,7 @@
 #include "Cage.h"
 #include "Input.h"
 #include "Map.h"
+
 #include <Novice.h>
 #include <cmath>
 
@@ -9,9 +10,60 @@ namespace {
 
 int ToTile(float pixel) { return (int)std::floor(pixel / kTileSize); }
 
+// プレイヤー画像の元サイズ
+constexpr int kTextureSize = 64;
+
+// プレイヤーの描画倍率
+constexpr float kPlayerDrawScale = 1.0f;
+
+// 画像と透明な余白の情報
+struct PlayerSprite {
+	int texture;
+	int left;
+	int right;
+	int bottom;
+};
+
+// ===================== 待機画像 =====================
+
+const PlayerSprite* GetIdleSprites() {
+	static const PlayerSprite sprites[3] = {
+	    {Novice::LoadTexture("./image/Player1.png"), 16, 60, 62},
+        {Novice::LoadTexture("./image/Player2.png"), 16, 60, 62},
+        {Novice::LoadTexture("./image/Player3.png"), 16, 60, 62}
+    };
+
+	return sprites;
+}
+
+// ===================== 左移動画像 =====================
+
+const PlayerSprite* GetLeftRunSprites() {
+	static const PlayerSprite sprites[3] = {
+	    {Novice::LoadTexture("./image/Player_leftrun1.png"), 12, 56, 60},
+	    {Novice::LoadTexture("./image/Player_leftrun2.png"), 12, 56, 58},
+	    {Novice::LoadTexture("./image/Player_leftrun3.png"), 12, 56, 58}
+    };
+
+	return sprites;
+}
+
+// ===================== 右移動画像 =====================
+
+const PlayerSprite* GetRightRunSprites() {
+	static const PlayerSprite sprites[3] = {
+	    {Novice::LoadTexture("./image/Player_rightrun1.png"), 8, 52, 60},
+	    {Novice::LoadTexture("./image/Player_rightrun2.png"), 8, 52, 58},
+	    {Novice::LoadTexture("./image/Player_rightrun3.png"), 8, 52, 58}
+    };
+
+	return sprites;
+}
+
 } // namespace
 
-// 初期位置
+// ===================== 初期位置 =====================
+
 void Player::Spawn(float x, float y) {
 	pos_ = {x, y};
 	vel_ = {0.0f, 0.0f};
@@ -24,9 +76,23 @@ void Player::Spawn(float x, float y) {
 
 	wallSide_ = 0;
 	wallJumpLock_ = 0;
+
+	// 初期の向き
+	facing_ = -1;
+
+	// アニメーション初期化
+	animationState_ = AnimationState::Idle;
+	animationFrame_ = 0;
+	animationTimer_ = 0;
+
+	// プレイヤー画像を読み込む
+	GetIdleSprites();
+	GetLeftRunSprites();
+	GetRightRunSprites();
 }
 
-// 更新
+// ===================== 更新 =====================
+
 void Player::Update(const Map& map, const Cage& cage, bool controllable) {
 	prevBottom_ = pos_.y + kPlayerHeight;
 
@@ -51,9 +117,62 @@ void Player::Update(const Map& map, const Cage& cage, bool controllable) {
 	if (wallJumpLock_ > 0) {
 		wallJumpLock_--;
 	}
+
+	// アニメーション更新
+	UpdateAnimation();
 }
 
-// 横移動
+// ===================== アニメーション更新 =====================
+
+void Player::UpdateAnimation() {
+
+	AnimationState nextState;
+
+	// 空中
+	if (!onGround_) {
+		nextState = AnimationState::Jump;
+	}
+
+	// 移動中
+	else if (std::fabs(vel_.x) > 0.1f) {
+		nextState = AnimationState::Run;
+	}
+
+	// 待機中
+	else {
+		nextState = AnimationState::Idle;
+	}
+
+	// 状態が変化したらアニメーションを初期化
+	if (animationState_ != nextState) {
+		animationState_ = nextState;
+		animationFrame_ = 0;
+		animationTimer_ = 0;
+	}
+
+	// ジャンプ中は走行画像の1枚目を使用
+	if (animationState_ == AnimationState::Jump) {
+		animationFrame_ = 0;
+		return;
+	}
+
+	int animationSpeed = animationState_ == AnimationState::Run ? kRunAnimationSpeed : kIdleAnimationSpeed;
+
+	animationTimer_++;
+
+	if (animationTimer_ >= animationSpeed) {
+		animationTimer_ = 0;
+
+		animationFrame_++;
+
+		if (animationFrame_ >= kAnimationFrameCount) {
+			animationFrame_ = 0;
+		}
+	}
+}
+
+// ===================== 横移動 =====================
+
 void Player::HandleHorizontal(bool controllable) {
 	int dir = 0;
 
@@ -75,6 +194,7 @@ void Player::HandleHorizontal(bool controllable) {
 
 		vel_.x = Clamp(vel_.x + dir * accel * speedMultiplier_, -maxSpeed, maxSpeed);
 
+		// 入力方向に向きを変更
 		facing_ = dir;
 	} else if (wallJumpLock_ == 0) {
 		vel_.x *= onGround_ ? kPlayerGroundFriction : kPlayerAirFriction;
@@ -85,8 +205,8 @@ void Player::HandleHorizontal(bool controllable) {
 	}
 }
 
-// 壁つかまり
-// 空中で壁に触れていて、壁の方向キー or 上下キーを押しているとつかまる
+// ===================== 壁つかまり =====================
+
 void Player::UpdateWallHang(const Map& map, bool controllable) {
 	const int prevSide = wallSide_;
 	wallSide_ = 0;
@@ -105,12 +225,16 @@ void Player::UpdateWallHang(const Map& map, bool controllable) {
 	bool climbKey = Input::Up() || Input::Down();
 
 	if (touchRight && (Input::Right() || climbKey)) {
+
 		wallSide_ = 1;
 	} else if (touchLeft && (Input::Left() || climbKey)) {
+
 		wallSide_ = -1;
 	} else if (prevSide == 1 && touchRight && !Input::Left()) {
-		wallSide_ = 1; // 一度つかまったら、反対キーを押すまで離さない
+
+		wallSide_ = 1;
 	} else if (prevSide == -1 && touchLeft && !Input::Right()) {
+
 		wallSide_ = -1;
 	}
 
@@ -119,7 +243,8 @@ void Player::UpdateWallHang(const Map& map, bool controllable) {
 	}
 }
 
-// ジャンプ
+// ===================== ジャンプ =====================
+
 void Player::HandleJump(bool controllable) {
 	if (controllable && Input::JumpTrigger()) {
 		jumpBufferTimer_ = kJumpBufferFrames;
@@ -141,14 +266,17 @@ void Player::HandleJump(bool controllable) {
 		// 通常ジャンプ
 		vel_.y = -kJumpPower * jumpMultiplier_;
 	} else if (wallSide_ != 0) {
-		// 壁ジャンプ: 壁と反対方向に飛ぶ
+		// 壁ジャンプ
 		vel_.x = -wallSide_ * kWallJumpX * speedMultiplier_;
+
 		vel_.y = -kWallJumpY * jumpMultiplier_;
+
 		facing_ = -wallSide_;
+
 		wallJumpLock_ = kWallJumpLockFrames;
 		wallSide_ = 0;
 	} else {
-		return; // 今はジャンプできない（入力は少しの間覚えておく）
+		return;
 	}
 
 	jumpBufferTimer_ = 0;
@@ -156,11 +284,10 @@ void Player::HandleJump(bool controllable) {
 	onGround_ = false;
 }
 
-// 重力
+// ===================== 重力 =====================
+
 void Player::ApplyGravity(bool controllable) {
 	if (wallSide_ != 0) {
-		// 壁につかまっている間は重力なし
-		// W: 登る / S: 降りる / 何もしない: ゆっくりずり落ちる
 		if (Input::Up()) {
 			vel_.y = -kClimbUpSpeed * speedMultiplier_;
 		} else if (Input::Down()) {
@@ -168,6 +295,7 @@ void Player::ApplyGravity(bool controllable) {
 		} else {
 			vel_.y = kWallSlideSpeed;
 		}
+
 		vel_.x = 0.0f;
 		return;
 	}
@@ -175,6 +303,7 @@ void Player::ApplyGravity(bool controllable) {
 	float gravity = kGravity;
 
 	if (vel_.y < 0.0f && !(controllable && Input::JumpPress())) {
+
 		gravity *= 2.2f;
 	}
 
@@ -185,11 +314,13 @@ void Player::ApplyGravity(bool controllable) {
 	}
 }
 
-// 横方向の当たり判定
+// ===================== 横方向の当たり判定 =====================
+
 void Player::MoveX(const Map& map) {
 	pos_.x += vel_.x;
 
 	int top = ToTile(pos_.y);
+
 	int bottom = ToTile(pos_.y + kPlayerHeight - 0.01f);
 
 	if (vel_.x > 0.0f) {
@@ -217,9 +348,10 @@ void Player::MoveX(const Map& map) {
 	}
 }
 
-// 縦方向の当たり判定
+// ===================== 縦方向の当たり判定 =====================
+
 void Player::MoveY(const Map& map, const Cage& cage) {
-	(void)map; // 壁は縦なので、Y方向は足場だけ判定する
+	(void)map;
 
 	pos_.y += vel_.y;
 	onGround_ = false;
@@ -237,6 +369,7 @@ void Player::MoveY(const Map& map, const Cage& cage) {
 	if (overlapX && canLand && vel_.y >= 0.0f && prevBottom_ <= c.y + 1.0f && bottom >= c.y) {
 
 		pos_.y = c.y - kPlayerHeight;
+
 		vel_.y = 0.0f;
 		onGround_ = true;
 		wallSide_ = 0;
@@ -251,7 +384,8 @@ void Player::MoveY(const Map& map, const Cage& cage) {
 	}
 }
 
-// ダメージ
+// ===================== ダメージ =====================
+
 bool Player::Damage() {
 	if (invincibleTimer_ > 0 || hearts_ <= 0) {
 		return false;
@@ -263,7 +397,8 @@ bool Player::Damage() {
 	return true;
 }
 
-// 落下ダメージ
+// ===================== 落下ダメージ =====================
+
 void Player::LoseHeart() {
 	if (hearts_ > 0) {
 		hearts_--;
@@ -272,22 +407,72 @@ void Player::LoseHeart() {
 	invincibleTimer_ = kInvincibleFrames;
 }
 
-// 踏みつけ
+// ===================== 踏みつけ =====================
+
 void Player::Bounce() {
 	vel_.y = -10.0f;
 	onGround_ = false;
 	wallSide_ = 0;
 }
 
-// 描画
+// ===================== 描画 =====================
+
 void Player::Draw() const {
+
+	// ダメージ時の点滅
 	if (invincibleTimer_ > 0 && (invincibleTimer_ / 4) % 2 == 0) {
 		return;
 	}
 
-	Novice::DrawBox((int)pos_.x, (int)pos_.y, (int)kPlayerWidth, (int)kPlayerHeight, 0.0f, 0xE8F8F0FF, kFillModeSolid);
+	const PlayerSprite* sprite = nullptr;
 
-	int eyeX = facing_ > 0 ? (int)(pos_.x + kPlayerWidth) - 8 : (int)pos_.x + 4;
+	bool flipX = false;
 
-	Novice::DrawBox(eyeX, (int)pos_.y + 8, 4, 6, 0.0f, 0x1C2033FF, kFillModeSolid);
+	// 待機中
+	if (animationState_ == AnimationState::Idle) {
+
+		sprite = &GetIdleSprites()[animationFrame_];
+
+		// 待機画像は左向きなので
+		// 右向きの場合だけ左右反転する
+		flipX = facing_ > 0;
+	}
+
+	// 左移動・左向きジャンプ
+	else if (facing_ < 0) {
+
+		sprite = &GetLeftRunSprites()[animationFrame_];
+	}
+
+	// 右移動・右向きジャンプ
+	else {
+
+		sprite = &GetRightRunSprites()[animationFrame_];
+	}
+
+	// 当たり判定の横方向の中心
+	float centerX = pos_.x + kPlayerWidth * 0.5f;
+
+	// 当たり判定の足元
+	float bottomY = pos_.y + kPlayerHeight;
+
+	// 画像内のキャラクターの中心
+	float spriteCenterX = (sprite->left + sprite->right) * 0.5f;
+
+	// 透明な余白を考慮した描画位置
+	float drawX = centerX - spriteCenterX * kPlayerDrawScale;
+
+	float drawY = bottomY - sprite->bottom * kPlayerDrawScale;
+
+	float scaleX = kPlayerDrawScale;
+
+	// 右向き待機画像の反転
+	if (flipX) {
+		scaleX = -kPlayerDrawScale;
+
+		drawX = centerX + spriteCenterX * kPlayerDrawScale;
+	}
+
+	// プレイヤー画像を描画
+	Novice::DrawSprite((int)drawX, (int)drawY, sprite->texture, scaleX, kPlayerDrawScale, 0.0f, 0xFFFFFFFF);
 }
