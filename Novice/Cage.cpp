@@ -17,7 +17,7 @@ struct CageTextures {
 	int breakCrack = Novice::LoadTexture("./image/break_floor_crack.png");
 	int chain = Novice::LoadTexture("./image/chain.png");
 };
-/
+//
 const CageTextures& Tex() {
 	static CageTextures textures;
 	return textures;
