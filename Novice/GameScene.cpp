@@ -1,4 +1,3 @@
-
 #include "GameScene.h"
 
 #include <Novice.h>
@@ -24,10 +23,13 @@ template<typename T> void RemoveDead(std::vector<T>& list) {
 
 // ==================== 初期化 ====================
 
-void GameScene::Initialize(int totalRounds, int totalLives) {
+void GameScene::Initialize(int totalRounds, int totalLives, int totalStocks) {
 	map_.Initialize();
 
 	totalRounds_ = (std::max)(1, totalRounds);
+
+	// 残機
+	stocks_ = (std::max)(1, totalStocks);
 
 	circle_ = 0;
 	batsKilled_ = 0;
@@ -193,10 +195,20 @@ void GameScene::HandleDamageResult() {
 		return;
 	}
 
+	ClearHazards();
+
 	if (player_.GetHearts() <= 0) {
-		// HP0ならゲームオーバー
-		state_ = State::GameOver;
-		ClearHazards();
+		// HP0 → 残機を1つ減らす
+		stocks_--;
+
+		if (stocks_ > 0) {
+			// 残機があれば、HP全回復してこのラウンドをやり直し
+			state_ = State::LifeLost;
+		} else {
+			// 残機0ならゲームオーバー
+			stocks_ = 0;
+			state_ = State::GameOver;
+		}
 	} else {
 		// HPが残っていればスキル選択
 		state_ = State::SkillPending;
@@ -251,6 +263,15 @@ void GameScene::Update() {
 		if (stateTimer_ >= kSkillReadyFrames) {
 			state_ = State::Play;
 			stateTimer_ = 0;
+		}
+		break;
+
+	case State::LifeLost:
+		// 少し止めてから、HP全回復でこのラウンドを WAVE 1 からやり直し
+		// （獲得したスキルはそのまま）
+		if (stateTimer_ >= kLifeLostFrames) {
+			player_.RefillHearts();
+			StartCircle();
 		}
 		break;
 
@@ -493,10 +514,12 @@ void GameScene::Draw() {
 		b.Draw();
 	}
 
-	player_.Draw();
-	DrawHud();
+	// 残機が減った演出中はプレイヤーを点滅
+	if (state_ != State::LifeLost || (stateTimer_ / 6) % 2 == 0) {
+		player_.Draw();
+	}
 
-	// READY・GOの表示なし
+	DrawHud();
 }
 
 // ==================== HUD ====================
@@ -509,15 +532,23 @@ void GameScene::DrawHud() const {
 
 	Novice::ScreenPrintf(20, 45, "HP %d / %d", hearts, maxHearts);
 
+	// ハート（壁の上に収まるように、5個ごとに折り返す）
 	for (int i = 0; i < maxHearts; i++) {
 		const unsigned int color = i < hearts ? 0xFF5555FF : 0x444455FF;
 
-		Novice::DrawBox(20 + i * 38, 70, 28, 24, 0.0f, color, kFillModeSolid);
+		Novice::DrawBox(20 + (i % 5) * 38, 70 + (i / 5) * 30, 28, 24, 0.0f, color, kFillModeSolid);
 	}
 
-	Novice::ScreenPrintf(20, 110, "SHIELD %d", shieldCharges_);
+	// 残機
+	Novice::ScreenPrintf(20, 140, "LIVES %d", stocks_);
 
-	Novice::ScreenPrintf(20, 135, "BATS %d", batsKilled_);
+	for (int i = 0; i < stocks_; i++) {
+		Novice::DrawBox(20 + i * 22, 160, 16, 16, 0.0f, 0xF29B38FF, kFillModeSolid);
+	}
+
+	Novice::ScreenPrintf(20, 190, "SHIELD %d", shieldCharges_);
+
+	Novice::ScreenPrintf(20, 215, "BATS %d", batsKilled_);
 
 	Novice::ScreenPrintf(1000, 20, "WAVE %d / %d", (std::min)(wave_ + 1, kWavesPerCircle), kWavesPerCircle);
 
@@ -533,6 +564,11 @@ void GameScene::DrawHud() const {
 
 			Novice::ScreenPrintf(595, 320, "WAVE %d", wave_ + 1);
 		}
+	}
+
+	if (state_ == State::LifeLost) {
+		Novice::ScreenPrintf(575, 300, "-1 LIFE");
+		Novice::ScreenPrintf(555, 320, "LIVES LEFT : %d", stocks_);
 	}
 
 	if (state_ == State::Descend || state_ == State::Arrive) {

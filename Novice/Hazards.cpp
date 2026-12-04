@@ -14,7 +14,6 @@ int GetRockTexture() {
 	return texture;
 }
 
-// Rockの警告用画像
 int GetRockWarningTexture() {
 	static int texture = Novice::LoadTexture("./image/rock.png");
 
@@ -23,6 +22,41 @@ int GetRockWarningTexture() {
 
 // 警告時に見せる岩の高さ
 constexpr float kWarningVisibleHeight = 10.0f;
+
+// ===================== Arrow画像 =====================
+
+int GetLeftArrowTexture() {
+	static int texture = Novice::LoadTexture("./image/ice_arrow_left.png");
+
+	return texture;
+}
+
+int GetRightArrowTexture() {
+	static int texture = Novice::LoadTexture("./image/ice_arrow_right.png");
+
+	return texture;
+}
+
+// 左向きの警告用画像
+int GetLeftArrowWarningTexture() {
+	static int texture = Novice::LoadTexture("./image/ice_arrow_left.png");
+
+	return texture;
+}
+
+// 右向きの警告用画像
+int GetRightArrowWarningTexture() {
+	static int texture = Novice::LoadTexture("./image/ice_arrow_right.png");
+
+	return texture;
+}
+
+// 警告時に見せる矢の長さ
+constexpr int kArrowWarningVisibleWidth = 10;
+
+// 矢の元画像サイズ
+constexpr int kArrowTextureWidth = 40;
+constexpr int kArrowTextureHeight = 8;
 
 // ===================== Bat画像 =====================
 
@@ -34,6 +68,10 @@ const int* GetBatTextures() {
 
 // 羽ばたきアニメーションの順番
 constexpr int kBatAnimationOrder[4] = {0, 1, 2, 1};
+
+// トゲの位置（足場の左端から）
+// ※ プレイヤーの出現位置（足場の中央）と重ならないように 20
+constexpr float kSpikeOffsetX = 20.0f;
 
 } // namespace
 
@@ -58,6 +96,7 @@ void Rock::Update(const Cage& cage, float speedScale) {
 	Rect c = cage.GetRect();
 
 	if (x + kSize > c.x && x < c.x + c.w && y + kSize >= c.y && y < c.y + 20.0f) {
+
 		alive = false;
 	}
 
@@ -75,10 +114,9 @@ void Rock::Draw() const {
 			Novice::DrawBox((int)x, 0, (int)kSize, kWindowHeight, 0.0f, 0xF0505030, kFillModeSolid);
 		}
 
-		// 警告用画像
 		const int warningTexture = GetRockWarningTexture();
 
-		// 岩の下部分だけ表示する
+		// 岩の下部分だけ表示
 		const int warningX = (int)(x - kOffsetX);
 
 		const int warningY = (int)(-kSize - kOffsetY + kWarningVisibleHeight);
@@ -105,31 +143,58 @@ void Arrow::Update(float speedScale) {
 		return;
 	}
 
+	// 矢の移動
 	x += dir * kSpeed * speedScale;
 
+	// 移動範囲外に出たら消去
 	if (x > kShaftRight || x + kLength < kShaftLeft) {
+
 		alive = false;
 	}
 }
 
 void Arrow::Draw() const {
-	if (warnTimer > 0) {
-		if ((warnTimer / 5) % 2 == 0) {
-			int wx = dir > 0 ? (int)kShaftLeft - 12 : (int)kShaftRight;
 
-			Novice::DrawBox(wx, (int)y - 6, 12, (int)kThickness + 12, 0.0f, 0xFFD040FF, kFillModeSolid);
+	// ===================== 発射前の警告 =====================
+
+	if (warnTimer > 0) {
+
+		// 警告画像を点滅させる
+		if ((warnTimer / 5) % 2 == 0) {
+
+			// 左側から右方向へ発射
+			if (dir > 0) {
+
+				const int texture = GetRightArrowWarningTexture();
+
+				// 右向きの矢の先端だけ描画
+				Novice::DrawSpriteRect(
+				    (int)kShaftLeft, (int)y, kArrowTextureWidth - kArrowWarningVisibleWidth, 0, kArrowWarningVisibleWidth, kArrowTextureHeight, texture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+			}
+
+			// 右側から左方向へ発射
+			else {
+
+				const int texture = GetLeftArrowWarningTexture();
+
+				// 左向きの矢の先端だけ描画
+				Novice::DrawSpriteRect((int)kShaftRight - kArrowWarningVisibleWidth, (int)y, 0, 0, kArrowWarningVisibleWidth, kArrowTextureHeight, texture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
+			}
 		}
 
 		return;
 	}
 
-	Novice::DrawBox((int)x, (int)y, (int)kLength, (int)kThickness, 0.0f, 0xFFD040FF, kFillModeSolid);
+	// ===================== 発射後の矢 =====================
+
+	const int texture = dir > 0 ? GetRightArrowTexture() : GetLeftArrowTexture();
+
+	Novice::DrawSprite((int)x, (int)y, texture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 }
 
 // ===================== Bat =====================
 
 void Bat::Update(const Vector2& target, float speedScale) {
-	// プレイヤーとの距離を計算
 	float dx = target.x - (pos.x + kWidth * 0.5f);
 
 	float dy = target.y - (pos.y + kHeight * 0.5f);
@@ -155,8 +220,7 @@ void Bat::Update(const Vector2& target, float speedScale) {
 	// 移動範囲を制限
 	pos.x = Clamp(pos.x, kShaftLeft, kShaftRight - kWidth);
 
-	// ===================== アニメーション =====================
-
+	// 羽ばたきアニメーション
 	animationTimer++;
 
 	if (animationTimer >= kAnimationSpeed) {
@@ -171,10 +235,9 @@ void Bat::Update(const Vector2& target, float speedScale) {
 }
 
 void Bat::Draw() const {
-	// テクスチャを取得
+
 	const int* textures = GetBatTextures();
 
-	// 現在のアニメーション画像
 	const int textureIndex = kBatAnimationOrder[animationFrame];
 
 	const int texture = textures[textureIndex];
@@ -184,19 +247,18 @@ void Bat::Draw() const {
 
 	const float centerY = pos.y + kHeight * 0.5f;
 
-	// 画像の中心と当たり判定の中心を合わせる
+	// 画像の中心と当たり判定を合わせる
 	const int drawX = (int)(centerX - kTextureSize * 0.5f);
 
 	const int drawY = (int)(centerY - kTextureSize * 0.5f);
 
-	// 元画像のサイズのまま描画
 	Novice::DrawSprite(drawX, drawY, texture, 1.0f, 1.0f, 0.0f, 0xFFFFFFFF);
 }
 
 // ===================== Spike =====================
 
 void Spike::Initialize(const Cage& cage) {
-	x = cage.x + 30.0f;
+	x = cage.x + kSpikeOffsetX;
 	y = cage.y;
 
 	state = State::Warning;
@@ -204,7 +266,7 @@ void Spike::Initialize(const Cage& cage) {
 }
 
 void Spike::Update(const Cage& cage) {
-	x = cage.x + 30.0f;
+	x = cage.x + kSpikeOffsetX;
 	y = cage.y;
 
 	timer--;
@@ -236,6 +298,7 @@ void Spike::Draw() const {
 		return;
 	}
 
+	// トゲの警告表示
 	if (state == State::Warning) {
 		if ((timer / 6) % 2 == 0) {
 			Novice::DrawBox((int)x, (int)y - 5, (int)kWidth, 5, 0.0f, 0xF05050FF, kFillModeSolid);
