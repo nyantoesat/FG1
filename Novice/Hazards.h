@@ -32,7 +32,7 @@ struct Arrow {
 	static constexpr float kThickness = 8.0f;
 	static constexpr float kSpeed = 8.0f;
 	static constexpr int kWarnFrames = 50;
-
+	//
 	float x = 0.0f;
 	float y = 0.0f;
 	int dir = 1;
