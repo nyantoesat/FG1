@@ -1,4 +1,3 @@
-
 #include "Game.h"
 
 void Game::Initialize() {
@@ -19,10 +18,12 @@ void Game::Update() {
 
 			const int hp = titleScene_.GetSelectedLives();
 
+			const int stocks = titleScene_.GetSelectedStocks();
+
 			skillManager_.Initialize();
 
-			// 選択したラウンド数とHPを渡す
-			gameScene_.Initialize(rounds, hp);
+			// 選択したラウンド数・HP・残機を渡す
+			gameScene_.Initialize(rounds, hp, stocks);
 
 			scene_ = Scene::Playing;
 		}

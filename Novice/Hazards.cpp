@@ -35,6 +35,10 @@ const int* GetBatTextures() {
 // 羽ばたきアニメーションの順番
 constexpr int kBatAnimationOrder[4] = {0, 1, 2, 1};
 
+// トゲの位置（足場の左端から）
+// ※ プレイヤーの出現位置（足場の中央）と重ならないように 20
+constexpr float kSpikeOffsetX = 20.0f;
+
 } // namespace
 
 // ===================== Rock =====================
@@ -196,7 +200,7 @@ void Bat::Draw() const {
 // ===================== Spike =====================
 
 void Spike::Initialize(const Cage& cage) {
-	x = cage.x + 30.0f;
+	x = cage.x + kSpikeOffsetX;
 	y = cage.y;
 
 	state = State::Warning;
@@ -204,7 +208,7 @@ void Spike::Initialize(const Cage& cage) {
 }
 
 void Spike::Update(const Cage& cage) {
-	x = cage.x + 30.0f;
+	x = cage.x + kSpikeOffsetX;
 	y = cage.y;
 
 	timer--;

@@ -10,7 +10,8 @@
 
 class GameScene {
 public:
-	void Initialize(int totalRounds, int totalLives);
+	// totalLives = HP（ハート数）, totalStocks = 残機
+	void Initialize(int totalRounds, int totalLives, int totalStocks);
 	void Update();
 	void Draw();
 
@@ -22,9 +23,10 @@ public:
 
 	int GetTotalRounds() const;
 	int GetReachedRound() const;
+	int GetStocks() const { return stocks_; }
 
 private:
-	enum class State { Play, Descend, Arrive, SkillPending, SkillReady, GameOver };
+	enum class State { Play, Descend, Arrive, SkillPending, SkillReady, LifeLost, GameOver };
 
 	void StartCircle();
 	void UpdatePlay();
@@ -63,6 +65,9 @@ private:
 	int wave_ = 0;
 	int batsKilled_ = 0;
 
+	// 残機
+	int stocks_ = 9;
+
 	int waveTimer_ = 0;
 	int breakTimer_ = 0;
 	int rockTimer_ = 0;
@@ -79,4 +84,7 @@ private:
 
 	// 60FPS × 1秒
 	static constexpr int kSkillReadyFrames = 60;
+
+	// 残機が減ったときの演出時間（1.5秒）
+	static constexpr int kLifeLostFrames = 90;
 };
